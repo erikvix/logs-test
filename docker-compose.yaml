@@ -1,0 +1,42 @@
+version: "3.8"
+
+services:
+  loki:
+    image: grafana/loki:2.9.0
+    ports:
+      - "3100:3100"
+    command: -config.file=/etc/loki/local-config.yaml
+
+  grafana:
+    image: grafana/grafana:latest
+    ports:
+      - "3000:3000"
+    depends_on:
+      - loki
+    environment:
+      - GF_SECURITY_ADMIN_USER=admin
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+
+  fluent-bit:
+    image: fluent/fluent-bit:latest
+    depends_on:
+      - loki
+      - fake-logs
+    volumes:
+      - ./fluent-bit.conf:/fluent-bit/etc/fluent-bit.conf:ro
+      - fake-logs:/var/log
+    command: -c /fluent-bit/etc/fluent-bit.conf
+
+  fake-logs:
+    image: alpine
+    volumes:
+      - fake-logs:/var/log
+    command: /bin/sh -c "
+      apk add --no-cache coreutils >/dev/null 2>&1 &&
+      while true; do
+      echo \"$(date) - INFO - Usuário $(shuf -i 1000-9999 -n 1) logou no sistema\" >> /var/log/fake-logs.log;
+      sleep 2;
+      done"
+
+volumes:
+  fake-logs:
